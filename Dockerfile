@@ -1,6 +1,7 @@
 FROM gradle:jdk17 AS build
 WORKDIR /build-app
 COPY . .
+RUN chmod -R 777 ./
 RUN ./gradlew :jar
 
 FROM openjdk:17.0.1-slim
