@@ -4,7 +4,7 @@ COPY . .
 RUN chmod -R 777 ./
 RUN ./gradlew :jar
 
-FROM openjdk:17.0.1-slim
+FROM eclipse-temurin:17-jdk-focal
 ARG SECRET_KEY
 ARG DB_HOST
 ARG DB_PORT
