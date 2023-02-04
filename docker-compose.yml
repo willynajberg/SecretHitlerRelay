@@ -11,7 +11,8 @@ services:
         - DB_PASSWORD=${DB_ROOT_PASSWORD}
         - SECRET_KEY=${SECRET_KEY}
     ports:
-      - "46730:46730"
+      - "46730:46730/tcp"
+      - "46730:46730/udp"
     restart: on-failure
     depends_on:
       - database
