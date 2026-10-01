@@ -94,13 +94,28 @@ public class Application {
                 @Override
                 public void run() {
                     try {
-                        sr.st.executeQuery("SELECT 1");
-                    } catch (SQLException e) {
+                        sr.addRequest(() -> {
+                            try (var result = sr.st.executeQuery("SELECT 1")) {
+                                result.next();
+                            } catch (SQLException e) {
+                                e.printStackTrace();
+                            }
+                        });
+                    } catch (RuntimeException e) {
                         e.printStackTrace();
                     }
                 }
 
             }, 3600000, 3600000);
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                t.cancel();
+                sr.close();
+                try {
+                    con.close();
+                } catch (SQLException e) {
+                    e.printStackTrace();
+                }
+            }, "relay-shutdown"));
         } else {
             System.out.println("Relay failed to initialize!");
         }

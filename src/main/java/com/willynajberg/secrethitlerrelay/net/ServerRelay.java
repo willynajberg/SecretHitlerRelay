@@ -5,7 +5,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Random;
@@ -19,7 +22,7 @@ import com.willynajberg.secrethitlerrelay.main.Application;
 import com.willynajberg.secrethitlerrelay.net.Packets.GameEnded.GameResult;
 import org.apache.commons.codec.binary.Hex;
 
-public class ServerRelay {
+public class ServerRelay implements AutoCloseable {
 
 	HashMap<Integer, ServerInfo> servers;
 	HashMap<Integer, RelayConnection> hosts;
@@ -27,21 +30,17 @@ public class ServerRelay {
 	public Mac mac;
 	public Statement st;
 	
-	public boolean running;
-	private Thread taskHandler, requestsHandler;
-	private final ArrayList<Runnable> tasks;
-	private final ArrayList<Runnable> executing;
-	private final ArrayList<Runnable> requestsQueue;
-	private final ArrayList<Runnable> requestsExecuting;
-	
+    public volatile boolean running;
+    // One queue owns lobby state, the JDBC connection, and HMAC state.
+    private final ExecutorService tasks = Executors.newSingleThreadExecutor(runnable ->
+            new Thread(runnable, "relay-tasks"));
 	public ServerRelay(Mac mac, Statement st) {
+		this(mac, st, Application.NET_PORT_TCP, Application.NET_PORT_UDP);
+	}
+
+	public ServerRelay(Mac mac, Statement st, int tcpPort, int udpPort) {
 		servers = new HashMap<>();
 		hosts = new HashMap<>();
-		
-		tasks = new ArrayList<>();
-		executing = new ArrayList<>();
-		requestsQueue = new ArrayList<>();
-		requestsExecuting = new ArrayList<>();
 		
 		this.mac = mac;
 		this.st = st;
@@ -54,66 +53,54 @@ public class ServerRelay {
         Packets.registerPackets(server);
         server.addListener(new ServerListener(this));
         
+        running = true;
         try {
-            server.bind(Application.NET_PORT_TCP, Application.NET_PORT_UDP);
+            server.bind(tcpPort, udpPort);
             server.start();
+        } catch (IOException e) {
+            close();
+            throw new IllegalStateException("Could not bind relay ports", e);
+        }
+    }
+
+    public void addTask(Runnable runnable) {
+        if (!running) return;
+        try {
+            tasks.execute(() -> {
+                try {
+                    runnable.run();
+                } catch (RuntimeException e) {
+                    // A malformed request must not prevent later requests from running.
+                    e.printStackTrace();
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            if (running) throw e;
+        }
+    }
+
+    public void addRequest(Runnable runnable) {
+        addTask(runnable);
+    }
+
+    @Override
+    public synchronized void close() {
+        if (!running) return;
+        running = false;
+        server.stop();
+        try {
+            server.dispose();
         } catch (IOException e) {
             e.printStackTrace();
         }
-        
-        running = true;
-        
-        taskHandler = new Thread(() -> {
-			while (running) {
-				synchronized(tasks) {
-					for (int i = tasks.size() - 1; i >= 0; i--) {
-						executing.add(tasks.get(i));
-					}
-					tasks.clear();
-				}
-
-				if (executing.size() > 0) {
-					for (int i = executing.size() - 1; i >= 0; i--) {
-						executing.remove(i).run();
-					}
-				}
-			}
-		});
-        
-        taskHandler.start();
-        
-        requestsHandler = new Thread(() -> {
-			while(running) {
-				synchronized(requestsQueue) {
-					for (int i = requestsQueue.size() - 1; i >= 0; i--) {
-						requestsExecuting.add(requestsQueue.get(i));
-					}
-					requestsQueue.clear();
-				}
-
-				if (requestsExecuting.size() > 0) {
-					for (int i = requestsExecuting.size() - 1; i >= 0; i--) {
-						requestsExecuting.remove(i).run();
-					}
-				}
-			}
-		});
-        
-        requestsHandler.start();
-	}
-	
-	public void addTask(Runnable runnable) {
-		synchronized(tasks) {
-			tasks.add(runnable);
-		}
-	}
-	
-	public void addRequest(Runnable runnable) {
-		synchronized(requestsQueue) {
-			requestsQueue.add(runnable);
-		}
-	}
-	
+        tasks.shutdown();
+        try {
+            if (!tasks.awaitTermination(5, TimeUnit.SECONDS)) tasks.shutdownNow();
+        } catch (InterruptedException e) {
+            tasks.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
     public Connection getConnectionById(int cid) {
         if (server != null) {
             for (Connection c : server.getConnections()) {

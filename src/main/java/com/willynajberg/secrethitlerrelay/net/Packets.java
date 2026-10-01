@@ -462,9 +462,8 @@ public class Packets {
     }
     
     public static class ServerInfoRequest implements IPacket {
-        public String name, address;
-        public int players, maxPlayers;
-        public boolean passworded;
+        ServerInfo serverInfo;
+        String serverId;
         
 		@Override
 		public void handle(ServerRelay sr, Connection c) {}
@@ -530,7 +529,7 @@ public class Packets {
     }
     
     public static class DrawPolicies implements IPacket {
-        public int[] policies;
+        public byte[] policies;
         public boolean fromPresident;
         
 		@Override
@@ -552,7 +551,7 @@ public class Packets {
     }
     
     public static class PolicyEnacted implements IPacket {
-        public int id;
+        public byte id;
         public boolean fromFailedElection;
         
 		@Override
@@ -560,7 +559,7 @@ public class Packets {
     }
     
     public static class ExaminePolicies implements IPacket {
-        public int[] policies;
+        public byte[] policies;
 
 		@Override
 		public void handle(ServerRelay sr, Connection c) {}

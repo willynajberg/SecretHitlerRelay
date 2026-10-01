@@ -1,10 +1,10 @@
-FROM gradle:jdk17 AS build
+FROM eclipse-temurin:25-jdk-noble AS build
 WORKDIR /build-app
 COPY . .
-RUN chmod -R 777 ./
+RUN chmod +x ./gradlew
 RUN ./gradlew :jar
 
-FROM eclipse-temurin:17-jdk-focal
+FROM eclipse-temurin:25-jre-noble
 ARG SECRET_KEY
 ARG DB_HOST
 ARG DB_PORT
