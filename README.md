@@ -2,7 +2,7 @@
 
 A relay server for [SecretHitler](https://github.com/willynajberg/SecretHitler). It connects players for online games without requiring hosts to forward ports, and stores player identities, statistics, and bans in MySQL.
 
-The relay listens on TCP and UDP port **46730**. Configure the game's `RELAY_IP` to use the relay's hostname or IP address.
+The relay listens on TCP and UDP port **46730** inside the container. Set `RELAY_PORT` in `.env` to change the published port (default `46730`). Build the game with `-PrelayHost=your-hostname -PrelayPort=your-public-port`. Both TCP and UDP must be forwarded; if your provider adds another forwarding layer, the game uses the provider's public port.
 
 ## Running with Docker
 
@@ -12,6 +12,7 @@ Install Docker with Compose support. Create a `.env` file in this repository:
 DB_USER=root
 DB_ROOT_PASSWORD=replace-with-a-password
 SECRET_KEY=replace-with-a-secret-key
+RELAY_PORT=46730
 ```
 
 Start the relay, MySQL, and Adminer:
