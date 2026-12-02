@@ -6,13 +6,10 @@ The relay listens on TCP and UDP port **46730** inside the container. Set `RELAY
 
 ## Running with Docker
 
-Install Docker with Compose support. Create a `.env` file in this repository:
+Install Docker with Compose support. Copy `.env.example` to `.env` and replace the placeholder values:
 
-```dotenv
-DB_USER=root
-DB_ROOT_PASSWORD=replace-with-a-password
-SECRET_KEY=replace-with-a-secret-key
-RELAY_PORT=46730
+```text
+cp .env.example .env
 ```
 
 Start the relay, MySQL, and Adminer:
